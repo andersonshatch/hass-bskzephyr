@@ -5,11 +5,14 @@ from __future__ import annotations
 from datetime import timedelta
 import logging
 
+from aiohttp import ClientError
+
 from homeassistant.const import CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from bskzephyr import BSKZephyrClient, Zephyr, ZephyrException
+from bskzephyr import BSKZephyrClient, InvalidAuthError, Zephyr, ZephyrException
 
 from .const import DOMAIN, SUPPORTED_MODELS
 
@@ -41,17 +44,26 @@ class BSKDataUpdateCoordinator(DataUpdateCoordinator[list[Zephyr]]):
     async def _async_update_data(self) -> dict[str:Zephyr]:
         """Request to the server to update the status from full response data."""
         try:
-            device_list = await self.api.list_devices()
-            supported_devices = {}
-            for device in device_list:
-                if device.deviceModel in SUPPORTED_MODELS:
-                    supported_devices[device.device.groupID] = device
-                else:
-                    _LOGGER.warning(f"Skipping unsupported device with model {device.deviceModel}")
+            try:
+                device_list = await self.api.list_devices()
+            except InvalidAuthError:
+                # Token expired: log in again and retry once.
+                try:
+                    await self.api.login()
+                except InvalidAuthError as err:
+                    raise ConfigEntryAuthFailed(err) from err
+                device_list = await self.api.list_devices()
+        except (ZephyrException, ClientError, TimeoutError) as e:
+            raise UpdateFailed(repr(e)) from e
 
-            return supported_devices
-        except ZephyrException as e:
-            raise UpdateFailed(e) from e
+        supported_devices = {}
+        for device in device_list:
+            if device.deviceModel in SUPPORTED_MODELS:
+                supported_devices[device.device.groupID] = device
+            else:
+                _LOGGER.warning(f"Skipping unsupported device with model {device.deviceModel}")
+
+        return supported_devices
 
     # def refresh_status(self) -> None:
     #     """Refresh current status."""
@@ -61,9 +73,11 @@ class BSKDataUpdateCoordinator(DataUpdateCoordinator[list[Zephyr]]):
 async def async_setup_device_coordinator(
     hass: HomeAssistant, config_entry, client: BSKZephyrClient
 ) -> BSKDataUpdateCoordinator:
-    """Create DeviceDataUpdateCoordinator and device_api per device."""
+    """Create the coordinator; raises ConfigEntryNotReady if the first fetch fails."""
     coordinator = BSKDataUpdateCoordinator(hass, config_entry, client)
-    await coordinator.async_refresh()
+    # Entities are created from the first fetch, so a failure must retry setup
+    # instead of continuing with no devices.
+    await coordinator.async_config_entry_first_refresh()
 
     _LOGGER.debug(
         "Setup device's coordinator",

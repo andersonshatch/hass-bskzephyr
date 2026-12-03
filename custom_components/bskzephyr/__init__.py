@@ -9,8 +9,9 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from bskzephyr import BSKZephyrClient, InvalidAuthError
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from aiohttp import ClientError
+from bskzephyr import BSKZephyrClient, InvalidAuthError, ZephyrException
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 
 _PLATFORMS: list[Platform] = [
     Platform.NUMBER,
@@ -41,10 +42,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: BSKZephyrConfigEntry) ->
         await client.login()
     except InvalidAuthError as err:
         raise ConfigEntryAuthFailed("Credentials error from BSK Zephyr") from err
+    except (ZephyrException, ClientError, TimeoutError) as err:
+        raise ConfigEntryNotReady(f"Cannot reach BSK Connect: {err!r}") from err
 
-    coordinator = await hass.async_create_task(
-        async_setup_device_coordinator(hass, entry, client)
-    )
+    coordinator = await async_setup_device_coordinator(hass, entry, client)
     entry.runtime_data = BSKZephyrData(coordinator=coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, _PLATFORMS)
