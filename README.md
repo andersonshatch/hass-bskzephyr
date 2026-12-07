@@ -33,7 +33,34 @@ This integration generates the following entities for each supported device:
 - Switch for power
 - Number to control humidity boost (100% = humidity boost off)
 
-## Example dashboard
+## Dashboard card
+
+The integration ships its own dashboard card and loads it automatically, so there's no resource to add. It has a speed slider (Off, Night, Low, Medium, High) and a mode selector (Cycle, Extract, Supply).
+
+Add it from the dashboard editor (search for **BSK Zephyr**) and pick your device, or in YAML:
+
+```yaml
+type: custom:bskzephyr-card
+device: <device id>        # or give power, speed and mode below
+```
+
+| Option  | Description |
+| ------- | ----------- |
+| `device` | The Zephyr device. Its power switch, fan speed and fan mode entities are found automatically. |
+| `power`, `speed`, `mode` | The switch and select entities to use, if you'd rather name them (e.g. `switch.kitchen_power`, `select.kitchen_fan_speed`, `select.kitchen_fan_mode`). Any one of them is enough to find the other two. |
+| `name`  | Title on the card. Defaults to the device name. |
+| `color` | Accent colour, any CSS colour. Defaults to `#43a047`. |
+| `temperature`, `humidity` | Optional. Sensors shown as chips under the header. |
+| `humidity_boost` | Optional. The Humidity Boost number, shown as a chip that opens a slider. |
+| `filter`, `capsule` | Optional. Filter and capsule status, shown in a line at the bottom. |
+
+The card warns only when the power, speed or mode entity can't be found. The optional extras appear only when you set them in the card: if one isn't set, or its entity doesn't exist, it's simply left out. A card added from the card picker starts with all of the device's extras filled in; delete any you don't want.
+
+Moving the slider to Off turns the unit off; any other stop sets that speed and turns the unit on. The power button turns it back on at its last speed.
+
+If the card doesn't show up after an update, refresh the browser (on the companion app, clear the frontend cache in its settings).
+
+## Example dashboard with button-card
 
 <img width="481" alt="image" src="https://github.com/user-attachments/assets/98615435-5192-4581-b76a-a38e4556cf65" />
 
