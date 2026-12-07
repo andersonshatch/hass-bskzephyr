@@ -5,7 +5,7 @@
     "@andersonshatch"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["frontend", "http"],
   "documentation": "https://github.com/andersonshatch/hass-bskzephyr",
   "homekit": {},
   "iot_class": "cloud_polling",
